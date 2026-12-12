@@ -1,0 +1,33 @@
+employee_id,name,email,department_code,designation,max_weekly_hours
+FAC-CSE-01,Dr. Arjun Deshmukh,arjun.deshmukh@nexus.edu.in,CSE,Professor,18
+FAC-CSE-02,Prof. Sneha Kulkarni,sneha.kulkarni@nexus.edu.in,CSE,Associate Professor,18
+FAC-CSE-03,Dr. Vikramaditya Rao,vikram.rao@nexus.edu.in,CSE,Professor,18
+FAC-CSE-04,Prof. Meera Iyer,meera.iyer@nexus.edu.in,CSE,Assistant Professor,18
+FAC-CSE-05,Prof. Rohan Patil,rohan.patil@nexus.edu.in,CSE,Assistant Professor,18
+FAC-CSE-06,Dr. Ananya Nair,ananya.nair@nexus.edu.in,CSE,Associate Professor,18
+FAC-CSE-07,Prof. Karthik Hegde,karthik.hegde@nexus.edu.in,CSE,Assistant Professor,18
+FAC-CSE-08,Prof. Divya Menon,divya.menon@nexus.edu.in,CSE,Assistant Professor,18
+FAC-ECE-01,Dr. Siddharth Joshi,siddharth.joshi@nexus.edu.in,ECE,Professor,18
+FAC-ECE-02,Prof. Kavita Sharma,kavita.sharma@nexus.edu.in,ECE,Associate Professor,18
+FAC-ECE-03,Dr. Nikhil Bhat,nikhil.bhat@nexus.edu.in,ECE,Associate Professor,18
+FAC-ECE-04,Prof. Priya Krishnan,priya.krishnan@nexus.edu.in,ECE,Assistant Professor,18
+FAC-ECE-05,Prof. Aditya Verma,aditya.verma@nexus.edu.in,ECE,Assistant Professor,18
+FAC-ECE-06,Prof. Nisha Agarwal,nisha.agarwal@nexus.edu.in,ECE,Assistant Professor,18
+FAC-EEE-01,Dr. Rajeshwar Kamat,rajeshwar.kamat@nexus.edu.in,EEE,Professor,18
+FAC-EEE-02,Prof. Sunita Shetty,sunita.shetty@nexus.edu.in,EEE,Associate Professor,18
+FAC-EEE-03,Dr. Praveen Gowda,praveen.gowda@nexus.edu.in,EEE,Associate Professor,18
+FAC-EEE-04,Prof. Swati Deshpande,swati.deshpande@nexus.edu.in,EEE,Assistant Professor,18
+FAC-EEE-05,Prof. Harish Murthy,harish.murthy@nexus.edu.in,EEE,Assistant Professor,18
+FAC-EEE-06,Prof. Pooja Kulkarni,pooja.kulkarni@nexus.edu.in,EEE,Assistant Professor,18
+FAC-MECH-01,Dr. Maheshwar Naik,maheshwar.naik@nexus.edu.in,MECH,Professor,18
+FAC-MECH-02,Prof. Deepak Chavan,deepak.chavan@nexus.edu.in,MECH,Associate Professor,18
+FAC-MECH-03,Prof. Raghavendra Shenoy,raghav.shenoy@nexus.edu.in,MECH,Assistant Professor,18
+FAC-MECH-04,Prof. Ashwini Biradar,ashwini.biradar@nexus.edu.in,MECH,Assistant Professor,18
+FAC-CIVIL-01,Dr. Suresh Angadi,suresh.angadi@nexus.edu.in,CIVIL,Professor,18
+FAC-CIVIL-02,Prof. Rekha Sawant,rekha.sawant@nexus.edu.in,CIVIL,Associate Professor,18
+FAC-CIVIL-03,Prof. Kiran Pawar,kiran.pawar@nexus.edu.in,CIVIL,Assistant Professor,18
+FAC-CIVIL-04,Prof. Nandini Joshi,nandini.joshi@nexus.edu.in,CIVIL,Assistant Professor,18
+FAC-CHEM-01,Dr. Vivek Subramanian,vivek.subramanian@nexus.edu.in,CHEM,Professor,18
+FAC-CHEM-02,Prof. Pallavi Gokhale,pallavi.gokhale@nexus.edu.in,CHEM,Associate Professor,18
+FAC-CHEM-03,Prof. Tarun Chatterjee,tarun.chatterjee@nexus.edu.in,CHEM,Assistant Professor,18
+FAC-CHEM-04,Prof. Shreya Banerjee,shreya.banerjee@nexus.edu.in,CHEM,Assistant Professor,18

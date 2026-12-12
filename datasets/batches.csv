@@ -1,0 +1,17 @@
+code,name,department_code,semester,student_count
+CSE-A,CSE Sem-5 Division A,CSE,5,62
+CSE-B,CSE Sem-5 Division B,CSE,5,60
+CSE-C,CSE Sem-5 Division C,CSE,5,58
+CSE-D,CSE Sem-5 Division D,CSE,5,64
+ECE-A,ECE Sem-5 Division A,ECE,5,60
+ECE-B,ECE Sem-5 Division B,ECE,5,58
+ECE-C,ECE Sem-5 Division C,ECE,5,56
+EEE-A,EEE Sem-5 Division A,EEE,5,55
+EEE-B,EEE Sem-5 Division B,EEE,5,54
+EEE-C,EEE Sem-5 Division C,EEE,5,52
+MECH-A,MECH Sem-5 Division A,MECH,5,60
+MECH-B,MECH Sem-5 Division B,MECH,5,58
+CIVIL-A,CIVIL Sem-5 Division A,CIVIL,5,54
+CIVIL-B,CIVIL Sem-5 Division B,CIVIL,5,52
+CHEM-A,CHEM Sem-5 Division A,CHEM,5,48
+CHEM-B,CHEM Sem-5 Division B,CHEM,5,46

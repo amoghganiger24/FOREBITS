@@ -1,0 +1,31 @@
+code,name,department_code,weekly_lecture_hours,weekly_lab_hours,required_lab_domain
+CS501,Design & Analysis of Algorithms,CSE,3,2,CSE
+CS502,Database Management Systems,CSE,3,2,CSE
+CS503,Operating Systems,CSE,3,0,
+CS504,Computer Networks,CSE,3,0,
+CS505,Software Engineering & AI,CSE,2,0,
+EC501,Digital Signal Processing,ECE,3,2,ECE
+EC502,VLSI System Design,ECE,3,2,ECE
+EC503,Analog & Digital Communication,ECE,3,0,
+EC504,Microcontrollers & Embedded Sys,ECE,3,0,
+EC505,Electromagnetic Field Theory,ECE,2,0,
+EE501,Power Systems Analysis,EEE,3,2,EEE
+EE502,Electrical Machines II,EEE,3,2,EEE
+EE503,Control Systems Engineering,EEE,3,0,
+EE504,Power Electronics,EEE,3,0,
+EE505,High Voltage Engineering,EEE,2,0,
+ME501,Applied Thermodynamics,MECH,3,2,MECH
+ME502,CAD/CAM & Finite Element Analysis,MECH,3,2,MECH
+ME503,Fluid Mechanics & Hydraulics,MECH,3,0,
+ME504,Kinematics of Machinery,MECH,3,0,
+ME505,Manufacturing Technology,MECH,2,0,
+CV501,Structural Analysis II,CIVIL,3,2,CIVIL
+CV502,Surveying & Geomatics,CIVIL,3,2,CIVIL
+CV503,Geotechnical Engineering,CIVIL,3,0,
+CV504,Transportation Engineering,CIVIL,3,0,
+CV505,Environmental Engineering,CIVIL,2,0,
+CH501,Chemical Reaction Engineering,CHEM,3,2,CHEM
+CH502,Mass Transfer Operations,CHEM,3,2,CHEM
+CH503,Process Dynamics & Control,CHEM,3,0,
+CH504,Chemical Engg Thermodynamics,CHEM,3,0,
+CH505,Transport Phenomena,CHEM,2,0,

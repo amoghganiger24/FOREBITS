@@ -1,0 +1,26 @@
+code,name,building,room_type,lab_domain,capacity
+LH-101,Lecture Hall 101,Academic Block A,CLASSROOM,,70
+LH-102,Lecture Hall 102,Academic Block A,CLASSROOM,,70
+LH-103,Lecture Hall 103,Academic Block A,CLASSROOM,,65
+LH-104,Lecture Hall 104,Academic Block A,CLASSROOM,,65
+LH-105,Lecture Hall 105,Academic Block A,CLASSROOM,,60
+LH-106,Lecture Hall 106 (Compact),Academic Block A,CLASSROOM,,55
+LH-201,Lecture Hall 201,Academic Block B,CLASSROOM,,70
+LH-202,Lecture Hall 202,Academic Block B,CLASSROOM,,65
+LH-203,Lecture Hall 203,Academic Block B,CLASSROOM,,60
+LH-204,Lecture Hall 204 (Compact),Academic Block B,CLASSROOM,,55
+SH-301,Smart Seminar Hall 301,Innovation Center,CLASSROOM,,120
+SH-302,Smart Seminar Hall 302,Innovation Center,CLASSROOM,,90
+CSE-LAB-1,Systems & Algorithms Lab 1,Computing Center,LAB,CSE,70
+CSE-LAB-2,Database & Cloud Lab 2,Computing Center,LAB,CSE,70
+CSE-LAB-3,AI & Networks Lab 3,Computing Center,LAB,CSE,65
+ECE-LAB-1,DSP & Signal Processing Lab,Electronics Wing,LAB,ECE,65
+ECE-LAB-2,VLSI & Embedded Systems Lab,Electronics Wing,LAB,ECE,65
+EEE-LAB-1,Power Systems Simulation Lab,Electrical Wing,LAB,EEE,65
+EEE-LAB-2,Electrical Machines Lab,Electrical Wing,LAB,EEE,65
+MECH-LAB-1,Thermal & Heat Transfer Lab,Mechanical Workshop,LAB,MECH,65
+MECH-LAB-2,CAD/CAM & FEA Studio,Mechanical Workshop,LAB,MECH,65
+CIVIL-LAB-1,Structural & Concrete Testing Lab,Civil Block,LAB,CIVIL,65
+CIVIL-LAB-2,Surveying & Geomatics Lab,Civil Block,LAB,CIVIL,65
+CHEM-LAB-1,Chemical Reaction Engg Lab,Process Block,LAB,CHEM,60
+CHEM-LAB-2,Mass Transfer & Unit Ops Lab,Process Block,LAB,CHEM,60
