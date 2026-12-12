@@ -52,7 +52,7 @@ export default function AnalyticsPage() {
           </div>
           <div className="h-80">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.faculty_workload.slice(0, 16)}>
+              <BarChart data={data.faculty_workload}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
                 <XAxis dataKey="employee_id" stroke="#94A3B8" fontSize={10} angle={-25} textAnchor="end" height={50} />
                 <YAxis stroke="#94A3B8" fontSize={12} />
@@ -81,7 +81,7 @@ export default function AnalyticsPage() {
           </div>
           <div className="h-80">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.room_utilization.slice(0, 14)}>
+              <BarChart data={data.room_utilization}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
                 <XAxis dataKey="code" stroke="#94A3B8" fontSize={10} angle={-25} textAnchor="end" height={50} />
                 <YAxis stroke="#94A3B8" fontSize={12} />

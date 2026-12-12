@@ -18,6 +18,23 @@ import type {
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined) || "";
 
+function formatApiError(detail: unknown, fallback: string): string {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item: any) => {
+        const loc = Array.isArray(item?.loc) ? item.loc.filter((p: any) => p !== "body").join(".") : "";
+        const msg = item?.msg || JSON.stringify(item);
+        return loc ? `${loc}: ${msg}` : msg;
+      })
+      .join(" • ");
+  }
+  if (detail && typeof detail === "object" && "message" in detail && typeof (detail as any).message === "string") {
+    return (detail as any).message;
+  }
+  return detail ? JSON.stringify(detail) : fallback;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     headers: {
@@ -28,10 +45,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({ detail: res.statusText }));
-    const msg =
-      typeof body?.detail === "string"
-        ? body.detail
-        : body?.detail?.message || JSON.stringify(body?.detail || res.statusText);
+    const msg = formatApiError(body?.detail, res.statusText);
     const err = new Error(msg) as Error & { details?: unknown };
     err.details = body?.detail;
     throw err;
@@ -40,6 +54,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  getHealth: () =>
+    request<{
+      status: string;
+      service: string;
+      database?: { connected: boolean; dialect: string; counts: Record<string, number> };
+    }>("/api/health"),
   getAnalytics: () => request<AnalyticsPayload>("/api/analytics"),
   getDepartments: () => request<Department[]>("/api/departments"),
   createDepartment: (data: { code: string; name: string; head_email?: string }) =>

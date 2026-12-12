@@ -11,7 +11,12 @@ def get_analytics_payload(db: Session) -> dict:
     faculty_list = db.query(models.Faculty).all()
     rooms = db.query(models.Room).all()
     subjects = db.query(models.Subject).all()
-    active_schedule = db.query(models.Schedule).filter(models.Schedule.is_active.is_(True)).first()
+    active_schedule = (
+        db.query(models.Schedule)
+        .filter(models.Schedule.is_active.is_(True))
+        .order_by(models.Schedule.id.desc())
+        .first()
+    )
     activities = db.query(models.ActivityLog).order_by(models.ActivityLog.id.desc()).limit(12).all()
 
     entries = []
@@ -56,18 +61,21 @@ def get_analytics_payload(db: Session) -> dict:
         for f in faculty_list
     ]
 
-    room_utilization = [
-        {
-            "id": r.id,
-            "code": r.code,
-            "room_type": r.room_type,
-            "capacity": r.capacity,
-            "occupied_slots": room_hours.get(r.id, 0),
-            "total_slots": total_slots,
-            "utilization_pct": round((room_hours.get(r.id, 0) / total_slots) * 100, 1),
-        }
-        for r in rooms
-    ]
+    room_utilization = sorted(
+        [
+            {
+                "id": r.id,
+                "code": r.code,
+                "room_type": r.room_type,
+                "capacity": r.capacity,
+                "occupied_slots": room_hours.get(r.id, 0),
+                "total_slots": total_slots,
+                "utilization_pct": round((room_hours.get(r.id, 0) / total_slots) * 100, 1),
+            }
+            for r in rooms
+        ],
+        key=lambda item: (-item["utilization_pct"], item["code"]),
+    )
 
     avg_room_util = (
         round(sum(item["utilization_pct"] for item in room_utilization) / len(room_utilization), 1)

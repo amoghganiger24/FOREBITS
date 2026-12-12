@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
-import { Mail, Plus, Search, ShieldCheck, ShieldOff } from "lucide-react";
+import { AlertCircle, CheckCircle2, Mail, Plus, Search, ShieldCheck, ShieldOff, Trash2 } from "lucide-react";
 import { api } from "../services/api";
 import type { Faculty, FacultyAvailabilitySlot } from "../types";
 import { Badge, Button, GlassCard, Input, SectionHeader, Select, SLOT_TIME_LABELS } from "../components/ui/GlassUI";
@@ -14,6 +14,8 @@ export default function FacultyPage() {
   const [deptFilter, setDeptFilter] = useState("ALL");
   const [selectedFac, setSelectedFac] = useState<Faculty | null>(null);
   const [showAdd, setShowAdd] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [form, setForm] = useState({
     employee_id: "",
     name: "",
@@ -29,15 +31,35 @@ export default function FacultyPage() {
   const toggleAvailMut = useMutation({
     mutationFn: ({ id, is_available, blocked_slots }: { id: number; is_available?: boolean; blocked_slots?: FacultyAvailabilitySlot[] }) =>
       api.updateFacultyAvailability(id, { is_available, blocked_slots }),
-    onSuccess: () => qc.invalidateQueries(),
+    onSuccess: () => qc.invalidateQueries({ refetchType: "all" }),
   });
 
   const createMut = useMutation({
     mutationFn: api.createFaculty,
-    onSuccess: () => {
+    onSuccess: async (created) => {
       setShowAdd(false);
+      setFormError(null);
+      setSearch("");
+      setDeptFilter("ALL");
       setForm({ employee_id: "", name: "", email: "", department_id: "", designation: "Assistant Professor", max_weekly_hours: 18 });
-      qc.invalidateQueries();
+      await qc.invalidateQueries({ refetchType: "all" });
+      setSelectedFac(created);
+      setFeedback({ ok: true, msg: `Saved faculty "${created.name}" (${created.employee_id}) to database.` });
+    },
+    onError: (err: Error) => {
+      setFormError(err.message);
+    },
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: api.deleteFaculty,
+    onSuccess: async (_, deletedId) => {
+      if (selectedFac?.id === deletedId) setSelectedFac(null);
+      await qc.invalidateQueries({ refetchType: "all" });
+      setFeedback({ ok: true, msg: "Deleted faculty member from database." });
+    },
+    onError: (err: Error) => {
+      setFeedback({ ok: false, msg: err.message });
     },
   });
 
@@ -63,17 +85,75 @@ export default function FacultyPage() {
     setSelectedFac({ ...fac, availabilities: next });
   };
 
+  const handleCreate = () => {
+    const employee_id = form.employee_id.trim();
+    const name = form.name.trim();
+    const email = form.email.trim();
+    if (employee_id.length < 2) {
+      setFormError("Employee ID must be at least 2 characters (e.g. FAC-CSE-09).");
+      return;
+    }
+    if (name.length < 2) {
+      setFormError("Full name must be at least 2 characters.");
+      return;
+    }
+    if (!email.includes("@") || !email.includes(".")) {
+      setFormError("Please enter a valid email address (e.g. name@nexus.edu.in).");
+      return;
+    }
+    if (!form.department_id) {
+      setFormError("Please select a department.");
+      return;
+    }
+    setFormError(null);
+    createMut.mutate({
+      employee_id,
+      name,
+      email,
+      department_id: Number(form.department_id),
+      designation: form.designation.trim() || "Assistant Professor",
+      max_weekly_hours: Math.max(1, Number(form.max_weekly_hours) || 18),
+    });
+  };
+
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
       <SectionHeader
         title="Faculty Roster & Availability Windows"
         subtitle="Manage faculty profiles, emails, department allocations, weekly teaching loads, and blocked time-slot matrices."
         action={
-          <Button onClick={() => setShowAdd((v) => !v)}>
+          <Button
+            onClick={() => {
+              setFormError(null);
+              setShowAdd((v) => !v);
+            }}
+          >
             <Plus className="h-4 w-4" /> Add Faculty Member
           </Button>
         }
       />
+
+      {feedback && (
+        <div
+          className={`rounded-2xl border p-3.5 text-sm flex items-center justify-between gap-3 ${
+            feedback.ok
+              ? "bg-[#22C55E]/10 border-[#22C55E]/40 text-[#22C55E]"
+              : "bg-[#EF4444]/10 border-[#EF4444]/40 text-[#EF4444]"
+          }`}
+        >
+          <div className="flex items-center gap-2 font-medium">
+            {feedback.ok ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <AlertCircle className="h-4 w-4 shrink-0" />}
+            <span>{feedback.msg}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="text-xs underline opacity-80 cursor-pointer shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {showAdd && (
         <GlassCard>
@@ -90,7 +170,8 @@ export default function FacultyPage() {
               onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
             />
             <Input
-              placeholder="Email Address"
+              type="email"
+              placeholder="Email Address (e.g. prof@nexus.edu.in)"
               value={form.email}
               onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
             />
@@ -101,7 +182,7 @@ export default function FacultyPage() {
               <option value="">Select Department</option>
               {departments.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.code}
+                  {d.code} — {d.name}
                 </option>
               ))}
             </Select>
@@ -112,19 +193,17 @@ export default function FacultyPage() {
             />
             <Input
               type="number"
+              min={1}
+              max={40}
               placeholder="Max Weekly Hours"
               value={form.max_weekly_hours}
               onChange={(e) => setForm((p) => ({ ...p, max_weekly_hours: Number(e.target.value) }))}
             />
           </div>
+          {formError && <div className="mt-3 text-xs text-[#EF4444]">{formError}</div>}
           <div className="mt-3 flex gap-2">
-            <Button
-              onClick={() =>
-                form.department_id &&
-                createMut.mutate({ ...form, department_id: Number(form.department_id) })
-              }
-            >
-              Save Faculty
+            <Button onClick={handleCreate} disabled={createMut.isPending}>
+              {createMut.isPending ? "Saving..." : "Save Faculty"}
             </Button>
             <Button variant="ghost" onClick={() => setShowAdd(false)}>
               Cancel
@@ -144,7 +223,7 @@ export default function FacultyPage() {
           />
         </div>
         <Select className="sm:w-52" value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)}>
-          <option value="ALL">All Departments</option>
+          <option value="ALL">All Departments ({faculty.length})</option>
           {departments.map((d) => (
             <option key={d.id} value={d.code}>
               {d.code}
@@ -190,25 +269,39 @@ export default function FacultyPage() {
                   </div>
                   <div className="mt-3 flex items-center justify-between text-[11px]">
                     <span className="text-[#94A3B8]">{blockedCount} blocked window(s)</span>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleAvailMut.mutate({ id: f.id, is_available: !f.is_available });
-                      }}
-                      className={`inline-flex items-center gap-1 font-medium cursor-pointer ${
-                        f.is_available ? "text-[#22C55E]" : "text-[#EF4444]"
-                      }`}
-                    >
-                      {f.is_available ? (
-                        <>
-                          <ShieldCheck className="h-3.5 w-3.5" /> Active
-                        </>
-                      ) : (
-                        <>
-                          <ShieldOff className="h-3.5 w-3.5" /> Unavailable
-                        </>
-                      )}
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleAvailMut.mutate({ id: f.id, is_available: !f.is_available });
+                        }}
+                        className={`inline-flex items-center gap-1 font-medium cursor-pointer ${
+                          f.is_available ? "text-[#22C55E]" : "text-[#EF4444]"
+                        }`}
+                      >
+                        {f.is_available ? (
+                          <>
+                            <ShieldCheck className="h-3.5 w-3.5" /> Active
+                          </>
+                        ) : (
+                          <>
+                            <ShieldOff className="h-3.5 w-3.5" /> Unavailable
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          deleteMut.mutate(f.id);
+                        }}
+                        className="text-slate-500 hover:text-[#EF4444] cursor-pointer"
+                        title="Delete faculty"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </GlassCard>

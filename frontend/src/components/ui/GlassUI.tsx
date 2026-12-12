@@ -127,12 +127,13 @@ export function SectionHeader({
   );
 }
 
-export function Input({
-  className,
-  ...props
-}: React.InputHTMLAttributes<HTMLInputElement>) {
+export const Input = React.forwardRef<
+  HTMLInputElement,
+  React.InputHTMLAttributes<HTMLInputElement>
+>(function Input({ className, ...props }, ref) {
   return (
     <input
+      ref={ref}
       className={cn(
         "w-full rounded-xl border border-slate-700/70 bg-[#0B1220]/90 px-3.5 py-2 text-sm text-[#F8FAFC] placeholder:text-slate-500 focus:border-[#38BDF8] focus:outline-none focus:ring-1 focus:ring-[#38BDF8]/40",
         className
@@ -140,15 +141,15 @@ export function Input({
       {...props}
     />
   );
-}
+});
 
-export function Select({
-  className,
-  children,
-  ...props
-}: React.SelectHTMLAttributes<HTMLSelectElement>) {
+export const Select = React.forwardRef<
+  HTMLSelectElement,
+  React.SelectHTMLAttributes<HTMLSelectElement>
+>(function Select({ className, children, ...props }, ref) {
   return (
     <select
+      ref={ref}
       className={cn(
         "w-full rounded-xl border border-slate-700/70 bg-[#0B1220]/90 px-3.5 py-2 text-sm text-[#F8FAFC] focus:border-[#38BDF8] focus:outline-none focus:ring-1 focus:ring-[#38BDF8]/40",
         className
@@ -158,5 +159,5 @@ export function Select({
       {children}
     </select>
   );
-}
+});
 

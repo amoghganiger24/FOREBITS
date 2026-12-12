@@ -55,6 +55,11 @@ export default function AppLayout() {
     queryFn: api.getAnalytics,
     refetchInterval: 15000,
   });
+  const { data: health } = useQuery({
+    queryKey: ["health"],
+    queryFn: api.getHealth,
+    refetchInterval: 30000,
+  });
 
   const resetMutation = useMutation({
     mutationFn: api.resetSeed,
@@ -121,12 +126,20 @@ export default function AppLayout() {
         </nav>
 
         <div className="p-4 border-t border-slate-800/80 space-y-3">
-          <div className="rounded-xl bg-[#0B1220] border border-slate-800 p-3">
+          <div className="rounded-xl bg-[#0B1220] border border-slate-800 p-3 space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="text-[#94A3B8]">OR-Tools CP-SAT</span>
               <Badge tone={statusTone}>{kpis?.solver_status || "READY"}</Badge>
             </div>
-            <div className="mt-2 flex items-center justify-between text-xs text-slate-400">
+            <div className="flex items-center justify-between text-xs text-slate-400">
+              <span>Database</span>
+              <Badge tone={health?.database?.connected ? "emerald" : "rose"}>
+                {health?.database?.connected
+                  ? `${health.database.dialect.toUpperCase()} Live`
+                  : "Offline"}
+              </Badge>
+            </div>
+            <div className="flex items-center justify-between text-xs text-slate-400">
               <span>Quality Score</span>
               <span className="font-semibold text-[#F8FAFC]">{kpis?.quality_score ?? 0}%</span>
             </div>

@@ -233,3 +233,96 @@ def test_api_manual_move_and_reschedule_approve(client):
     assert ics_res.status_code == 200
     assert "text/calendar" in ics_res.headers["content-type"]
 
+
+def test_crud_database_persistence_across_entities(client):
+    # Health endpoint reports connected DB and counts
+    health = client.get("/api/health").json()
+    assert health["status"] == "ok"
+    assert health["database"]["connected"] is True
+
+    # 1. Create Department and confirm it is returned in GET /api/departments & analytics
+    dept_res = client.post(
+        "/api/departments",
+        json={"code": "AI", "name": "Artificial Intelligence", "head_email": "hod.ai@nexus.edu.in"},
+    )
+    assert dept_res.status_code == 201
+    dept = dept_res.json()
+    assert any(d["code"] == "AI" for d in client.get("/api/departments").json())
+
+    # 2. Create Batch under new Department
+    batch_res = client.post(
+        "/api/batches",
+        json={"code": "AI-A", "name": "AI Sem-5 Div A", "department_id": dept["id"], "semester": 5, "student_count": 55},
+    )
+    assert batch_res.status_code == 201
+    batch = batch_res.json()
+    assert any(b["code"] == "AI-A" for b in client.get("/api/batches").json())
+
+    # 3. Create Faculty under new Department
+    fac_res = client.post(
+        "/api/faculty",
+        json={
+            "employee_id": "FAC-AI-01",
+            "name": "Dr. Kavya Rao",
+            "email": "kavya.rao@nexus.edu.in",
+            "department_id": dept["id"],
+            "designation": "Professor",
+            "max_weekly_hours": 18,
+        },
+    )
+    assert fac_res.status_code == 201
+    fac = fac_res.json()
+    assert any(f["employee_id"] == "FAC-AI-01" for f in client.get("/api/faculty").json())
+
+    # 4. Create Room / Lab
+    room_res = client.post(
+        "/api/rooms",
+        json={
+            "code": "AI-LAB-1",
+            "name": "Deep Learning Studio",
+            "building": "Innovation Block",
+            "room_type": "LAB",
+            "lab_domain": "AI",
+            "capacity": 65,
+        },
+    )
+    assert room_res.status_code == 201
+    assert any(r["code"] == "AI-LAB-1" for r in client.get("/api/rooms").json())
+
+    # 5. Create Subject under new Department
+    subj_res = client.post(
+        "/api/subjects",
+        json={
+            "code": "AI501",
+            "name": "Machine Learning Foundations",
+            "department_id": dept["id"],
+            "weekly_lecture_hours": 3,
+            "weekly_lab_hours": 2,
+            "lab_block_size": 2,
+            "required_lab_domain": "AI",
+        },
+    )
+    assert subj_res.status_code == 201
+    subj = subj_res.json()
+    assert any(s["code"] == "AI501" for s in client.get("/api/subjects").json())
+
+    # 6. Create Faculty-Subject Assignment
+    assign_res = client.post(
+        "/api/assignments",
+        json={"batch_id": batch["id"], "subject_id": subj["id"], "faculty_id": fac["id"]},
+    )
+    assert assign_res.status_code == 201
+    assert any(
+        a["batch_code"] == "AI-A" and a["subject_code"] == "AI501" and a["faculty_employee_id"] == "FAC-AI-01"
+        for a in client.get("/api/assignments").json()
+    )
+
+    # 7. Analytics KPIs & Activity Log reflect all new records
+    analytics = client.get("/api/analytics").json()
+    assert analytics["kpis"]["total_departments"] == 7
+    assert analytics["kpis"]["total_batches"] == 17
+    assert analytics["kpis"]["total_faculty"] == 33
+    assert analytics["kpis"]["total_rooms"] == 26
+    assert analytics["kpis"]["total_subjects"] == 31
+    assert any(a["action"] == "ASSIGNMENT_SAVED" for a in analytics["recent_activities"])
+

@@ -11,6 +11,7 @@ import {
   FlaskConical,
   GripVertical,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { api } from "../services/api";
 import type { ScheduleEntry, ValidationReport } from "../types";
 import {
@@ -110,13 +111,18 @@ export default function ExplorerPage() {
   const { data: faculty = [] } = useQuery({ queryKey: ["faculty"], queryFn: api.getFaculty });
   const { data: rooms = [] } = useQuery({ queryKey: ["rooms"], queryFn: api.getRooms });
 
-  // Default selected item once loaded
+  // Default selected item once loaded (and fall back cleanly if previously selected item was deleted)
   const effectiveId = useMemo(() => {
-    if (selectedId !== "") return Number(selectedId);
-    if (viewMode === "BATCH" && batches.length > 0) return batches[0].id;
-    if (viewMode === "FACULTY" && faculty.length > 0) return faculty[0].id;
-    if (viewMode === "ROOM" && rooms.length > 0) return rooms[0].id;
-    return 0;
+    if (viewMode === "BATCH") {
+      if (selectedId !== "" && batches.some((b) => b.id === Number(selectedId))) return Number(selectedId);
+      return batches[0]?.id ?? 0;
+    }
+    if (viewMode === "FACULTY") {
+      if (selectedId !== "" && faculty.some((f) => f.id === Number(selectedId))) return Number(selectedId);
+      return faculty[0]?.id ?? 0;
+    }
+    if (selectedId !== "" && rooms.some((r) => r.id === Number(selectedId))) return Number(selectedId);
+    return rooms[0]?.id ?? 0;
   }, [selectedId, viewMode, batches, faculty, rooms]);
 
   const moveMut = useMutation({
@@ -282,6 +288,24 @@ export default function ExplorerPage() {
                 ))}
             </ul>
           )}
+        </div>
+      )}
+
+      {/* Helpful callout when viewing a newly added Batch/Faculty/Room not yet in the generated timetable */}
+      {timetable && effectiveId > 0 && filteredEntries.length === 0 && (
+        <div className="rounded-2xl border border-[#38BDF8]/35 bg-[#38BDF8]/10 p-4 text-xs text-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <span>
+            No classes are scheduled yet for this {viewMode.toLowerCase()} in the current timetable. If you just added
+            it, assign subjects under{" "}
+            <Link to="/data" className="text-[#38BDF8] underline font-medium">
+              Data Ingestion → Faculty Mapping
+            </Link>{" "}
+            and re-run{" "}
+            <Link to="/generator" className="text-[#38BDF8] underline font-medium">
+              Timetable Generator
+            </Link>
+            .
+          </span>
         </div>
       )}
 

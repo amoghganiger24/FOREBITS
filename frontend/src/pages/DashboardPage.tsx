@@ -42,10 +42,16 @@ export default function DashboardPage() {
   }
 
   const { kpis, department_breakdown, room_utilization, recent_activities } = data;
+  const deptCodesSummary = department_breakdown.map((d) => d.code).join(", ") || "No departments yet";
+  const batchBreakdownSummary =
+    department_breakdown
+      .filter((d) => d.batches > 0)
+      .map((d) => `${d.batches} ${d.code}`)
+      .join(" • ") || "No divisions yet";
 
   const statCards = [
-    { label: "Departments", value: kpis.total_departments, sub: "CSE, ECE, EEE, MECH, CIVIL, CHEM", icon: Layers, tone: "text-[#38BDF8]" },
-    { label: "Student Batches", value: kpis.total_batches, sub: "4 CSE • 3 ECE • 3 EEE • 6 Others", icon: GraduationCap, tone: "text-[#8B5CF6]" },
+    { label: "Departments", value: kpis.total_departments, sub: deptCodesSummary, icon: Layers, tone: "text-[#38BDF8]" },
+    { label: "Student Batches", value: kpis.total_batches, sub: batchBreakdownSummary, icon: GraduationCap, tone: "text-[#8B5CF6]" },
     { label: "Faculty Roster", value: kpis.total_faculty, sub: `Avg ${kpis.avg_faculty_hours}h/wk load`, icon: Users, tone: "text-[#22C55E]" },
     { label: "Rooms & Labs", value: kpis.total_rooms, sub: `${kpis.room_utilization_pct}% avg utilization`, icon: Building2, tone: "text-[#F59E0B]" },
     { label: "Scheduled Slots", value: kpis.total_scheduled_classes, sub: "Weekly lecture + 2h lab blocks", icon: CalendarCheck2, tone: "text-[#38BDF8]" },
@@ -116,7 +122,7 @@ export default function DashboardPage() {
               <h2 className="font-display text-lg font-semibold">Departmental Teaching Hours</h2>
               <p className="text-xs text-[#94A3B8]">Scheduled weekly lecture vs consecutive laboratory hours</p>
             </div>
-            <Badge tone="sky">6 Departments</Badge>
+            <Badge tone="sky">{kpis.total_departments} Departments</Badge>
           </div>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
@@ -148,7 +154,7 @@ export default function DashboardPage() {
             <Badge tone="violet">{kpis.room_utilization_pct}% Avg</Badge>
           </div>
           <div className="space-y-3 flex-1 overflow-y-auto pr-1 max-h-72">
-            {room_utilization.slice(0, 10).map((room) => (
+            {room_utilization.map((room) => (
               <div key={room.id} className="space-y-1">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-[#F8FAFC]">

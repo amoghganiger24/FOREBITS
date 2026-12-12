@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Respon
 from sqlalchemy.orm import Session
 
 from app.database import models
-from app.database.connection import get_db
+from app.database.connection import db_url, get_db
 from app.database.seed import seed_database
 from app.schemas.schemas import (
     AssignmentCreate,
@@ -136,8 +136,23 @@ def _get_active_schedule_or_404(db: Session) -> models.Schedule:
 
 
 @router.get("/health")
-def health_check():
-    return {"status": "ok", "service": "NEXUS Institutional Scheduling API"}
+def health_check(db: Session = Depends(get_db)):
+    return {
+        "status": "ok",
+        "service": "NEXUS Institutional Scheduling API",
+        "database": {
+            "connected": True,
+            "dialect": "sqlite" if db_url.startswith("sqlite") else "postgresql",
+            "counts": {
+                "departments": db.query(models.Department).count(),
+                "batches": db.query(models.Batch).count(),
+                "faculty": db.query(models.Faculty).count(),
+                "rooms": db.query(models.Room).count(),
+                "subjects": db.query(models.Subject).count(),
+                "assignments": db.query(models.FacultySubjectAssignment).count(),
+            },
+        },
+    }
 
 
 @router.post("/seed")
@@ -177,8 +192,17 @@ def create_department(payload: DepartmentCreate, db: Session = Depends(get_db)):
     code = payload.code.strip().upper()
     if db.query(models.Department).filter_by(code=code).first():
         raise HTTPException(status_code=409, detail=f"Department {code} already exists.")
-    dept = models.Department(code=code, name=payload.name.strip(), head_email=payload.head_email)
+    head_email = payload.head_email.strip() if payload.head_email and payload.head_email.strip() else None
+    dept = models.Department(code=code, name=payload.name.strip(), head_email=head_email)
     db.add(dept)
+    db.add(
+        models.ActivityLog(
+            action="DEPARTMENT_CREATED",
+            category="DATA",
+            message=f"Added department {code} — {dept.name}.",
+            severity="SUCCESS",
+        )
+    )
     db.commit()
     db.refresh(dept)
     return dept
@@ -189,7 +213,16 @@ def delete_department(dept_id: int, db: Session = Depends(get_db)):
     dept = db.query(models.Department).filter_by(id=dept_id).first()
     if not dept:
         raise HTTPException(status_code=404, detail="Department not found")
+    code = dept.code
     db.delete(dept)
+    db.add(
+        models.ActivityLog(
+            action="DEPARTMENT_DELETED",
+            category="DATA",
+            message=f"Deleted department {code}.",
+            severity="WARNING",
+        )
+    )
     db.commit()
     return {"deleted": True}
 
@@ -229,6 +262,14 @@ def create_batch(payload: BatchCreate, db: Session = Depends(get_db)):
         student_count=payload.student_count,
     )
     db.add(batch)
+    db.add(
+        models.ActivityLog(
+            action="BATCH_CREATED",
+            category="DATA",
+            message=f"Added student division {code} ({dept.code}, Sem {batch.semester}, {batch.student_count} students).",
+            severity="SUCCESS",
+        )
+    )
     db.commit()
     db.refresh(batch)
     return BatchOut(
@@ -247,7 +288,16 @@ def delete_batch(batch_id: int, db: Session = Depends(get_db)):
     batch = db.query(models.Batch).filter_by(id=batch_id).first()
     if not batch:
         raise HTTPException(status_code=404, detail="Batch not found")
+    code = batch.code
     db.delete(batch)
+    db.add(
+        models.ActivityLog(
+            action="BATCH_DELETED",
+            category="DATA",
+            message=f"Deleted student division {code}.",
+            severity="WARNING",
+        )
+    )
     db.commit()
     return {"deleted": True}
 
@@ -256,7 +306,12 @@ def delete_batch(batch_id: int, db: Session = Depends(get_db)):
 @router.get("/faculty", response_model=List[FacultyOut])
 def list_faculty(db: Session = Depends(get_db)):
     depts = {d.id: d.code for d in db.query(models.Department).all()}
-    active_sched = db.query(models.Schedule).filter(models.Schedule.is_active.is_(True)).first()
+    active_sched = (
+        db.query(models.Schedule)
+        .filter(models.Schedule.is_active.is_(True))
+        .order_by(models.Schedule.id.desc())
+        .first()
+    )
     hours_map = {}
     if active_sched:
         for e in db.query(models.ScheduleEntry).filter(models.ScheduleEntry.schedule_id == active_sched.id).all():
@@ -290,7 +345,8 @@ def list_faculty(db: Session = Depends(get_db)):
 @router.post("/faculty", response_model=FacultyOut, status_code=201)
 def create_faculty(payload: FacultyCreate, db: Session = Depends(get_db)):
     emp_id = payload.employee_id.strip().upper()
-    if db.query(models.Faculty).filter((models.Faculty.employee_id == emp_id) | (models.Faculty.email == payload.email)).first():
+    email = payload.email.strip().lower()
+    if db.query(models.Faculty).filter((models.Faculty.employee_id == emp_id) | (models.Faculty.email == email)).first():
         raise HTTPException(status_code=409, detail="Faculty employee_id or email already exists.")
     dept = db.query(models.Department).filter_by(id=payload.department_id).first()
     if not dept:
@@ -298,9 +354,9 @@ def create_faculty(payload: FacultyCreate, db: Session = Depends(get_db)):
     fac = models.Faculty(
         employee_id=emp_id,
         name=payload.name.strip(),
-        email=payload.email.lower(),
+        email=email,
         department_id=payload.department_id,
-        designation=payload.designation,
+        designation=payload.designation.strip() or "Assistant Professor",
         max_weekly_hours=payload.max_weekly_hours,
         is_available=payload.is_available,
     )
@@ -315,6 +371,14 @@ def create_faculty(payload: FacultyCreate, db: Session = Depends(get_db)):
                 is_available=slot.is_available,
             )
         )
+    db.add(
+        models.ActivityLog(
+            action="FACULTY_CREATED",
+            category="DATA",
+            message=f"Added faculty member {fac.name} ({emp_id}, {dept.code}).",
+            severity="SUCCESS",
+        )
+    )
     db.commit()
     db.refresh(fac)
     return FacultyOut(
@@ -372,7 +436,16 @@ def delete_faculty(faculty_id: int, db: Session = Depends(get_db)):
     fac = db.query(models.Faculty).filter_by(id=faculty_id).first()
     if not fac:
         raise HTTPException(status_code=404, detail="Faculty not found")
+    label = f"{fac.name} ({fac.employee_id})"
     db.delete(fac)
+    db.add(
+        models.ActivityLog(
+            action="FACULTY_DELETED",
+            category="DATA",
+            message=f"Deleted faculty member {label}.",
+            severity="WARNING",
+        )
+    )
     db.commit()
     return {"deleted": True}
 
@@ -391,13 +464,21 @@ def create_room(payload: RoomCreate, db: Session = Depends(get_db)):
     room = models.Room(
         code=code,
         name=payload.name.strip(),
-        building=payload.building,
+        building=payload.building.strip() or "Academic Block A",
         room_type=payload.room_type,
-        lab_domain=payload.lab_domain.upper() if payload.lab_domain else None,
+        lab_domain=payload.lab_domain.strip().upper() if payload.lab_domain and payload.lab_domain.strip() else None,
         capacity=payload.capacity,
         is_available=payload.is_available,
     )
     db.add(room)
+    db.add(
+        models.ActivityLog(
+            action="ROOM_CREATED",
+            category="DATA",
+            message=f"Added {room.room_type.lower()} {code} — {room.name} (cap {room.capacity}).",
+            severity="SUCCESS",
+        )
+    )
     db.commit()
     db.refresh(room)
     return room
@@ -426,7 +507,16 @@ def delete_room(room_id: int, db: Session = Depends(get_db)):
     room = db.query(models.Room).filter_by(id=room_id).first()
     if not room:
         raise HTTPException(status_code=404, detail="Room not found")
+    code = room.code
     db.delete(room)
+    db.add(
+        models.ActivityLog(
+            action="ROOM_DELETED",
+            category="DATA",
+            message=f"Deleted room {code}.",
+            severity="WARNING",
+        )
+    )
     db.commit()
     return {"deleted": True}
 
@@ -469,9 +559,21 @@ def create_subject(payload: SubjectCreate, db: Session = Depends(get_db)):
         weekly_lecture_hours=payload.weekly_lecture_hours,
         weekly_lab_hours=payload.weekly_lab_hours,
         lab_block_size=payload.lab_block_size,
-        required_lab_domain=payload.required_lab_domain.upper() if payload.required_lab_domain else None,
+        required_lab_domain=(
+            payload.required_lab_domain.strip().upper()
+            if payload.required_lab_domain and payload.required_lab_domain.strip()
+            else None
+        ),
     )
     db.add(subj)
+    db.add(
+        models.ActivityLog(
+            action="SUBJECT_CREATED",
+            category="DATA",
+            message=f"Added subject {code} — {subj.name} ({subj.weekly_lecture_hours}L + {subj.weekly_lab_hours}P).",
+            severity="SUCCESS",
+        )
+    )
     db.commit()
     db.refresh(subj)
     return SubjectOut(
@@ -492,7 +594,16 @@ def delete_subject(subject_id: int, db: Session = Depends(get_db)):
     subj = db.query(models.Subject).filter_by(id=subject_id).first()
     if not subj:
         raise HTTPException(status_code=404, detail="Subject not found")
+    code = subj.code
     db.delete(subj)
+    db.add(
+        models.ActivityLog(
+            action="SUBJECT_DELETED",
+            category="DATA",
+            message=f"Deleted subject {code}.",
+            severity="WARNING",
+        )
+    )
     db.commit()
     return {"deleted": True}
 
@@ -554,6 +665,14 @@ def create_assignment(payload: AssignmentCreate, db: Session = Depends(get_db)):
                 weekly_lab_hours=subj.weekly_lab_hours,
             )
         )
+    db.add(
+        models.ActivityLog(
+            action="ASSIGNMENT_SAVED",
+            category="DATA",
+            message=f"Assigned {fac.name} ({fac.employee_id}) to teach {subj.code} for {batch.code}.",
+            severity="SUCCESS",
+        )
+    )
     db.commit()
     db.refresh(assign)
     return AssignmentOut(
