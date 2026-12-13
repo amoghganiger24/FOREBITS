@@ -5,13 +5,14 @@ from pydantic import BaseModel, EmailStr, Field
 
 # --- Departments ---
 class DepartmentBase(BaseModel):
-    code: str = Field(..., min_length=2, max_length=16)
-    name: str = Field(..., min_length=2, max_length=120)
+    code: str = Field(..., min_length=1, max_length=16)
+    name: str = Field(..., min_length=1, max_length=120)
     head_email: Optional[str] = None
 
 
 class DepartmentCreate(DepartmentBase):
-    pass
+    code: str = Field(..., min_length=2, max_length=16)
+    name: str = Field(..., min_length=2, max_length=120)
 
 
 class DepartmentOut(DepartmentBase):
@@ -21,15 +22,16 @@ class DepartmentOut(DepartmentBase):
 
 # --- Batches ---
 class BatchBase(BaseModel):
-    code: str = Field(..., min_length=2, max_length=32)
-    name: str = Field(..., min_length=2, max_length=120)
+    code: str = Field(..., min_length=1, max_length=32)
+    name: str = Field(..., min_length=1, max_length=120)
     department_id: int
     semester: int = Field(default=5, ge=1, le=8)
     student_count: int = Field(default=60, ge=1, le=300)
 
 
 class BatchCreate(BatchBase):
-    pass
+    code: str = Field(..., min_length=2, max_length=32)
+    name: str = Field(..., min_length=2, max_length=120)
 
 
 class BatchOut(BatchBase):
@@ -46,8 +48,8 @@ class FacultyAvailabilitySlot(BaseModel):
 
 
 class FacultyBase(BaseModel):
-    employee_id: str = Field(..., min_length=2, max_length=32)
-    name: str = Field(..., min_length=2, max_length=120)
+    employee_id: str = Field(..., min_length=1, max_length=32)
+    name: str = Field(..., min_length=1, max_length=120)
     email: EmailStr
     department_id: int
     designation: str = "Assistant Professor"
@@ -56,6 +58,8 @@ class FacultyBase(BaseModel):
 
 
 class FacultyCreate(FacultyBase):
+    employee_id: str = Field(..., min_length=2, max_length=32)
+    name: str = Field(..., min_length=2, max_length=120)
     blocked_slots: List[FacultyAvailabilitySlot] = []
 
 
@@ -74,8 +78,8 @@ class FacultyAvailabilityUpdate(BaseModel):
 
 # --- Rooms ---
 class RoomBase(BaseModel):
-    code: str = Field(..., min_length=2, max_length=32)
-    name: str = Field(..., min_length=2, max_length=120)
+    code: str = Field(..., min_length=1, max_length=32)
+    name: str = Field(..., min_length=1, max_length=120)
     building: str = "Academic Block A"
     room_type: Literal["CLASSROOM", "LAB"] = "CLASSROOM"
     lab_domain: Optional[str] = None
@@ -84,7 +88,8 @@ class RoomBase(BaseModel):
 
 
 class RoomCreate(RoomBase):
-    pass
+    code: str = Field(..., min_length=2, max_length=32)
+    name: str = Field(..., min_length=2, max_length=120)
 
 
 class RoomOut(RoomBase):
@@ -98,8 +103,8 @@ class RoomStatusUpdate(BaseModel):
 
 # --- Subjects ---
 class SubjectBase(BaseModel):
-    code: str = Field(..., min_length=2, max_length=32)
-    name: str = Field(..., min_length=2, max_length=150)
+    code: str = Field(..., min_length=1, max_length=32)
+    name: str = Field(..., min_length=1, max_length=150)
     department_id: int
     weekly_lecture_hours: int = Field(default=3, ge=0, le=15)
     weekly_lab_hours: int = Field(default=0, ge=0, le=12)
@@ -108,7 +113,8 @@ class SubjectBase(BaseModel):
 
 
 class SubjectCreate(SubjectBase):
-    pass
+    code: str = Field(..., min_length=2, max_length=32)
+    name: str = Field(..., min_length=2, max_length=150)
 
 
 class SubjectOut(SubjectBase):
@@ -222,7 +228,13 @@ class ManualMoveRequest(BaseModel):
     target_day_index: int = Field(..., ge=0, le=6)
     target_slot_index: int = Field(..., ge=0, le=10)
     target_room_id: Optional[int] = None
+    auto_assign_room: bool = False
     force: bool = False  # Reject hard conflicts unless explicitly inspected via validate
+
+
+class ManualSwapRequest(BaseModel):
+    source_entry_id: int
+    target_entry_id: int
 
 
 class ManualMoveResponse(BaseModel):

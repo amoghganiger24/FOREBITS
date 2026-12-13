@@ -326,3 +326,93 @@ def test_crud_database_persistence_across_entities(client):
     assert analytics["kpis"]["total_subjects"] == 31
     assert any(a["action"] == "ASSIGNMENT_SAVED" for a in analytics["recent_activities"])
 
+
+def test_csv_all_six_entities_with_blocked_slots_and_lab_domain(db_session):
+    dept_csv = b"code,name,head_email\nAI,Artificial Intelligence,hod.ai@nexus.edu.in\n"
+    res_d = process_csv_upload(db_session, "departments", dept_csv)
+    assert res_d["success"] is True
+    assert res_d["inserted"] == 1
+
+    batch_csv = b"code,name,department_code,semester,student_count\nAI-A,AI Sem-5 Div A,AI,5,60\n"
+    res_b = process_csv_upload(db_session, "batches", batch_csv)
+    assert res_b["success"] is True
+    assert res_b["inserted"] == 1
+
+    fac_csv = (
+        b"employee_id,name,email,department_code,designation,max_weekly_hours,blocked_slots\n"
+        b"FAC-AI-01,Dr. Kavya Rao,kavya.rao@nexus.edu.in,AI,Professor,18,0:0;4:6\n"
+    )
+    res_f = process_csv_upload(db_session, "faculty", fac_csv)
+    assert res_f["success"] is True
+    assert res_f["inserted"] == 1
+    fac = db_session.query(models.Faculty).filter_by(employee_id="FAC-AI-01").first()
+    assert fac is not None
+    blocked = {(a.day_index, a.slot_index) for a in db_session.query(models.FacultyAvailability).filter_by(faculty_id=fac.id).all()}
+    assert blocked == {(0, 0), (4, 6)}
+
+    room_csv = b"code,name,building,room_type,lab_domain,capacity\nAI-LAB-1,AI Studio,Innovation Block,LAB,AI,65\n"
+    res_r = process_csv_upload(db_session, "rooms", room_csv)
+    assert res_r["success"] is True
+    assert res_r["inserted"] == 1
+
+    subj_csv = b"code,name,department_code,weekly_lecture_hours,weekly_lab_hours,lab_domain\nAI501,Machine Learning,AI,3,2,AI\n"
+    res_s = process_csv_upload(db_session, "subjects", subj_csv)
+    assert res_s["success"] is True
+    assert res_s["inserted"] == 1
+    subj = db_session.query(models.Subject).filter_by(code="AI501").first()
+    assert subj is not None and subj.required_lab_domain == "AI"
+
+    assign_csv = b"batch_code,subject_code,faculty_employee_id\nAI-A,AI501,FAC-AI-01\n"
+    res_a = process_csv_upload(db_session, "assignments", assign_csv)
+    assert res_a["success"] is True
+    assert res_a["inserted"] == 1
+
+
+def test_api_swap_classes_row_and_column(client):
+    tt = client.get("/api/timetable").json()
+    entries = tt["entries"]
+
+    # Pick a batch and query valid-targets endpoint for its first lecture class
+    cse_a_lectures = [e for e in entries if e["batch_code"] == "CSE-A" and e["session_type"] == "LECTURE"]
+    assert len(cse_a_lectures) >= 2
+    src = cse_a_lectures[0]
+
+    vt_resp = client.get(f"/api/timetable/valid-targets/{src['id']}?view_mode=BATCH&entity_id={src['batch_id']}")
+    assert vt_resp.status_code == 200
+    vt = vt_resp.json()
+    assert len(vt["swappable_entry_ids"]) >= 1
+
+    target_id = vt["swappable_entry_ids"][0]
+    orig_a = src
+    orig_b = next(e for e in entries if e["id"] == target_id)
+
+    swap_resp = client.post(
+        "/api/timetable/swap",
+        json={"source_entry_id": orig_a["id"], "target_entry_id": orig_b["id"]},
+    ).json()
+    assert swap_resp["accepted"] is True
+    assert swap_resp["validation"]["valid"] is True
+    assert swap_resp["validation"]["hard_violation_count"] == 0
+
+    # Verify positions persisted in DB on fresh GET /api/timetable
+    after = client.get("/api/timetable").json()["entries"]
+    new_a = next(e for e in after if e["id"] == orig_a["id"])
+    new_b = next(e for e in after if e["id"] == orig_b["id"])
+    assert (new_a["day_index"], new_a["slot_index"]) == (orig_b["day_index"], orig_b["slot_index"])
+    assert (new_b["day_index"], new_b["slot_index"]) == (orig_a["day_index"], orig_a["slot_index"])
+
+    # Swapping the same two entries back restores original slots cleanly
+    swap_back = client.post(
+        "/api/timetable/swap",
+        json={"source_entry_id": orig_a["id"], "target_entry_id": orig_b["id"]},
+    ).json()
+    assert swap_back["accepted"] is True
+    assert swap_back["validation"]["hard_violation_count"] == 0
+
+    # Swapping an entry with itself is cleanly rejected without mutating DB
+    self_swap = client.post(
+        "/api/timetable/swap",
+        json={"source_entry_id": orig_a["id"], "target_entry_id": orig_a["id"]},
+    ).json()
+    assert self_swap["accepted"] is False
+

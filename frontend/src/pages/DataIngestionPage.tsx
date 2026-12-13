@@ -34,7 +34,7 @@ const subjectSchema = z.object({
 export default function DataIngestionPage() {
   const qc = useQueryClient();
   const [tab, setTab] = useState<TabKey>("batches");
-  const [csvEntity, setCsvEntity] = useState("faculty");
+  const [csvEntity, setCsvEntity] = useState("departments");
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [csvFeedback, setCsvFeedback] = useState<{ ok: boolean; msg: string; errors?: string[] } | null>(null);
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
@@ -665,11 +665,11 @@ export default function DataIngestionPage() {
             <div>
               <label className="text-xs text-[#94A3B8] block mb-1.5">Dataset Entity Type</label>
               <Select value={csvEntity} onChange={(e) => setCsvEntity(e.target.value)}>
-                <option value="departments">Departments CSV (code, name)</option>
+                <option value="departments">Departments CSV (code, name, head_email)</option>
                 <option value="batches">Batches CSV (code, name, department_code, semester, student_count)</option>
-                <option value="faculty">Faculty CSV (employee_id, name, email, department_code, max_weekly_hours)</option>
-                <option value="rooms">Rooms CSV (code, name, room_type, capacity)</option>
-                <option value="subjects">Subjects CSV (code, name, department_code, weekly_lecture_hours, weekly_lab_hours)</option>
+                <option value="faculty">Faculty CSV (employee_id, name, email, department_code, designation, max_weekly_hours, blocked_slots)</option>
+                <option value="rooms">Rooms CSV (code, name, building, room_type, lab_domain, capacity)</option>
+                <option value="subjects">Subjects CSV (code, name, department_code, weekly_lecture_hours, weekly_lab_hours, lab_domain)</option>
                 <option value="assignments">Assignments CSV (batch_code, subject_code, faculty_employee_id)</option>
               </Select>
             </div>

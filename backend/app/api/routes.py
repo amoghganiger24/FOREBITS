@@ -22,6 +22,7 @@ from app.schemas.schemas import (
     GenerateTimetableRequest,
     ManualMoveRequest,
     ManualMoveResponse,
+    ManualSwapRequest,
     RescheduleApproveRequest,
     RescheduleRequest,
     RescheduleResponse,
@@ -38,6 +39,11 @@ from app.services.ai_assistant import explain_reschedule_option
 from app.services.analytics_service import get_analytics_payload
 from app.services.csv_service import process_csv_upload
 from app.services.export_service import generate_timetable_ics, generate_timetable_pdf
+from app.services.swap_service import (
+    attempt_swap_entries,
+    compute_valid_targets_for_entry,
+    find_free_room_for_move,
+)
 from app.solver.rescheduler import compute_reschedule_options, detect_affected_entries
 from app.solver.scheduler import _compute_quality_score, generate_schedule
 from app.solver.validator import validate_schedule_entries
@@ -781,17 +787,20 @@ def move_timetable_entry(payload: ManualMoveRequest, db: Session = Depends(get_d
         raise HTTPException(status_code=404, detail="Schedule entry not found")
 
     if target.session_type == "LAB" and target.lab_group_id:
-        grp = sorted([e for e in entries if e.lab_group_id == target.lab_group_id], key=lambda item: item.slot_index)
-        for idx_off, g in enumerate(grp):
-            g.day_index = payload.target_day_index
-            g.slot_index = payload.target_slot_index + idx_off
-            if payload.target_room_id is not None:
-                g.room_id = payload.target_room_id
+        moved_block = sorted(
+            [e for e in entries if e.lab_group_id == target.lab_group_id],
+            key=lambda item: item.slot_index,
+        )
     else:
-        target.day_index = payload.target_day_index
-        target.slot_index = payload.target_slot_index
+        moved_block = [target]
+
+    orig_room_id = moved_block[0].room_id
+    target_slots = [payload.target_slot_index + off for off in range(len(moved_block))]
+    for idx_off, g in enumerate(moved_block):
+        g.day_index = payload.target_day_index
+        g.slot_index = payload.target_slot_index + idx_off
         if payload.target_room_id is not None:
-            target.room_id = payload.target_room_id
+            g.room_id = payload.target_room_id
 
     report = validate_schedule_entries(
         db=db,
@@ -801,11 +810,88 @@ def move_timetable_entry(payload: ManualMoveRequest, db: Session = Depends(get_d
         lunch_after_slot=sched.lunch_after_slot,
     )
 
+    auto_room_code: Optional[str] = None
+    if not report.valid and payload.auto_assign_room and payload.target_room_id is None:
+        free_room_id = find_free_room_for_move(
+            db=db,
+            entries=entries,
+            moved_block=moved_block,
+            target_day_index=payload.target_day_index,
+            target_slots=target_slots,
+        )
+        if free_room_id is not None and free_room_id != orig_room_id:
+            for g in moved_block:
+                g.room_id = free_room_id
+            alt_report = validate_schedule_entries(
+                db=db,
+                entries=entries,
+                working_days=working_days,
+                slots_per_day=sched.slots_per_day,
+                lunch_after_slot=sched.lunch_after_slot,
+            )
+            if alt_report.valid:
+                report = alt_report
+                rm = db.query(models.Room).filter_by(id=free_room_id).first()
+                auto_room_code = rm.code if rm else None
+
     if not report.valid:
+        db.rollback()
+        hard_conflicts = [c for c in report.conflicts if c.severity == "HARD"]
+        return ManualMoveResponse(
+            accepted=False,
+            message=hard_conflicts[0].message if hard_conflicts else "Hard constraint violation detected.",
+            validation=report,
+            updated_entries=[],
+        )
+
+    sched.quality_score = _compute_quality_score(entries, sched.slots_per_day)
+    sched.validation_passed = True
+    room_note = f" (assigned available room {auto_room_code})" if auto_room_code else ""
+    db.add(
+        models.ActivityLog(
+            action="MANUAL_EDIT_VALIDATED",
+            category="VALIDATION",
+            message=(
+                f"Moved entry #{payload.entry_id} to {working_days[payload.target_day_index]} "
+                f"Slot {payload.target_slot_index + 1}{room_note} (0 hard clashes)."
+            ),
+            severity="SUCCESS",
+        )
+    )
+    db.commit()
+    return ManualMoveResponse(
+        accepted=True,
+        message=f"Moved class to {working_days[payload.target_day_index]} Slot {payload.target_slot_index + 1}{room_note} with zero hard conflicts.",
+        validation=report,
+        updated_entries=_serialize_entries(db, entries, working_days),
+    )
+
+
+@router.post("/timetable/swap", response_model=ManualMoveResponse)
+def swap_timetable_entries(payload: ManualSwapRequest, db: Session = Depends(get_db)):
+    sched = _get_active_schedule_or_404(db)
+    working_days = json.loads(sched.working_days_json)
+    entries = db.query(models.ScheduleEntry).filter_by(schedule_id=sched.id).all()
+    source = next((e for e in entries if e.id == payload.source_entry_id), None)
+    target = next((e for e in entries if e.id == payload.target_entry_id), None)
+    if not source or not target:
+        raise HTTPException(status_code=404, detail="One or both schedule entries were not found.")
+
+    accepted, message, report = attempt_swap_entries(
+        db=db,
+        entries=entries,
+        source_entry=source,
+        target_entry=target,
+        working_days=working_days,
+        slots_per_day=sched.slots_per_day,
+        lunch_after_slot=sched.lunch_after_slot,
+    )
+
+    if not accepted:
         db.rollback()
         return ManualMoveResponse(
             accepted=False,
-            message=report.conflicts[0].message if report.conflicts else "Hard constraint violation detected.",
+            message=message,
             validation=report,
             updated_entries=[],
         )
@@ -814,18 +900,42 @@ def move_timetable_entry(payload: ManualMoveRequest, db: Session = Depends(get_d
     sched.validation_passed = True
     db.add(
         models.ActivityLog(
-            action="MANUAL_EDIT_VALIDATED",
+            action="MANUAL_SWAP_VALIDATED",
             category="VALIDATION",
-            message=f"Moved entry #{payload.entry_id} to {working_days[payload.target_day_index]} Slot {payload.target_slot_index + 1} (0 hard clashes).",
+            message=message,
             severity="SUCCESS",
         )
     )
     db.commit()
     return ManualMoveResponse(
         accepted=True,
-        message="Schedule updated and validated with zero hard conflicts.",
+        message=message,
         validation=report,
         updated_entries=_serialize_entries(db, entries, working_days),
+    )
+
+
+@router.get("/timetable/valid-targets/{entry_id}")
+def get_valid_swap_targets(
+    entry_id: int,
+    view_mode: str = Query(default="BATCH"),
+    entity_id: int = Query(...),
+    db: Session = Depends(get_db),
+):
+    sched = _get_active_schedule_or_404(db)
+    working_days = json.loads(sched.working_days_json)
+    entries = db.query(models.ScheduleEntry).filter_by(schedule_id=sched.id).all()
+    source = next((e for e in entries if e.id == entry_id), None)
+    if not source:
+        raise HTTPException(status_code=404, detail="Schedule entry not found")
+    return compute_valid_targets_for_entry(
+        db=db,
+        schedule=sched,
+        entries=entries,
+        source_entry=source,
+        view_mode=view_mode,
+        entity_id=entity_id,
+        working_days=working_days,
     )
 
 

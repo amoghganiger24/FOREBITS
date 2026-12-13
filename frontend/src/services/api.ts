@@ -159,7 +159,18 @@ export const api = {
     target_day_index: number;
     target_slot_index: number;
     target_room_id?: number;
+    auto_assign_room?: boolean;
   }) => request<ManualMoveResponse>("/api/timetable/move", { method: "POST", body: JSON.stringify(payload) }),
+
+  swapEntries: (payload: { source_entry_id: number; target_entry_id: number }) =>
+    request<ManualMoveResponse>("/api/timetable/swap", { method: "POST", body: JSON.stringify(payload) }),
+
+  getValidTargets: (entryId: number, viewMode: "BATCH" | "FACULTY" | "ROOM", entityId: number) =>
+    request<{
+      entry_id: number;
+      swappable_entry_ids: number[];
+      movable_cells: { day_index: number; slot_index: number }[];
+    }>(`/api/timetable/valid-targets/${entryId}?view_mode=${viewMode}&entity_id=${entityId}`),
 
   simulateConflict: (payload: {
     resource_type: "FACULTY" | "ROOM";
